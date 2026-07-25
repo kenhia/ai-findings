@@ -1,0 +1,50 @@
+# ai-findings
+
+Interesting things found while working with AI coding agents.
+
+Short, self-contained field notes from real sessions — the kind of thing that
+turns up while doing actual work rather than while running a benchmark. Each
+finding is a markdown write-up, usually paired with an infographic that makes
+the shape of it visible at a glance.
+
+The recurring theme is that **the model is only one term in the equation**. Most
+of what makes an agent session go well or badly lives in the surrounding system:
+the tools, the shell, the docs it finds and when it finds them, the shape of the
+harness, the order things get discovered in.
+
+> [!IMPORTANT]
+> **These are observations, not benchmarks.** Most notes here are n = 1 —
+> a single session, a single environment. Numbers are order-of-magnitude and
+> usually estimated rather than instrumented, and each note says so. They are
+> published because the *mechanism* tends to generalize even when the
+> measurement doesn't.
+
+## Findings
+
+### The token cost of an environment mismatch — 2026-07-24
+
+An agent session drove two remote Linux hosts over SSH. Both run **fish**; the
+agent assumed POSIX bash. Four tool calls failed. The interesting result is that
+the shell mismatch itself was *cheap* — roughly 1,500 tokens across three
+failures — while a single unrelated quoting failure cost about seven times that,
+purely because it happened while a 19 KB document was in flight.
+
+Two things fall out of it: cost scales with the payload an agent is carrying
+when an assumption breaks, not with the severity of the mismatch; and the
+correct documentation was present in the repo the whole time, just read too late
+to help. Also finds that re-emission, not context bloat, carries ~90% of the
+real cost once caching and output pricing are weighted in.
+
+- 📄 [Write-up](Env-Tools-Cost.md)
+- 📊 [Infographic](Env-Tools-Cost.html) ([rendered preview](https://htmlpreview.github.io/?https://github.com/kenhia/ai-findings/blob/main/Env-Tools-Cost.html))
+
+## Related
+
+- [kenhia/harness-eval](https://github.com/kenhia/harness-eval) — a controlled
+  comparative evaluation of agent harnesses: same model, same prompt, same
+  project, run under each harness and graded by independent reviewers. Where
+  this repo collects incidental findings, that one runs the experiment.
+
+## License
+
+[MIT](LICENSE)

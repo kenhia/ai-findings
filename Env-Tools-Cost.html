@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The token cost of an environment mismatch</title>
+<style>
+  /* Dark-only by design: one committed look, validated against the dark
+     surface (#1a1a19). Series steps are the dark column of the palette. */
+  :root {
+    color-scheme: dark;
+    --plane:      #0d0d0d;
+    --surface:    #1a1a19;
+    --ink:        #ffffff;
+    --ink-2:      #c3c2b7;
+    --muted:      #898781;
+    --grid:       #2c2c2a;
+    --baseline:   #383835;
+    --border:     rgba(255,255,255,0.10);
+    --s1:         #3987e5;
+    --s2:         #d95926;
+    --shadow:     0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--plane);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.55;
+    font-size: 16px;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 48px 20px 72px; }
+
+  header { margin-bottom: 40px; }
+  .eyebrow {
+    font-size: 12px; letter-spacing: .09em; text-transform: uppercase;
+    color: var(--muted); font-weight: 600; margin: 0 0 10px;
+  }
+  h1 { font-size: clamp(28px, 5vw, 42px); line-height: 1.15; margin: 0 0 14px; letter-spacing: -0.02em; }
+  .standfirst { font-size: 17px; color: var(--ink-2); margin: 0; max-width: 62ch; }
+
+  section { margin-top: 44px; }
+  h2 {
+    font-size: 12px; letter-spacing: .09em; text-transform: uppercase;
+    color: var(--muted); font-weight: 600; margin: 0 0 6px;
+  }
+  .sec-title { font-size: 22px; line-height: 1.25; margin: 0 0 8px; letter-spacing: -0.01em; }
+  .sec-note { color: var(--ink-2); margin: 0 0 22px; max-width: 66ch; font-size: 15px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px 22px 18px;
+    box-shadow: var(--shadow);
+  }
+
+  /* ---- hero ---- */
+  .hero { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px; box-shadow: var(--shadow); }
+  .tile .val { font-size: clamp(26px, 4.6vw, 38px); font-weight: 650; letter-spacing: -0.02em; line-height: 1.05; }
+  .tile .lab { font-size: 13px; color: var(--ink-2); margin-top: 7px; }
+  .tile .sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  @media (max-width: 640px) { .hero { grid-template-columns: 1fr; } }
+
+  /* ---- bars ---- */
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; margin: 0 0 18px; font-size: 13px; color: var(--ink-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .swatch { width: 11px; height: 11px; border-radius: 3px; flex: none; }
+
+  .rows { display: flex; flex-direction: column; gap: 2px; }
+  .row { display: grid; grid-template-columns: minmax(150px, 34%) 1fr; gap: 14px; align-items: center; padding: 5px 0; position: relative; }
+  .row:hover .track { background: var(--grid); }
+  .rlab { font-size: 13.5px; color: var(--ink-2); text-align: right; }
+  .rlab b { color: var(--ink); font-weight: 600; display: block; font-size: 13.5px; }
+  .track { position: relative; height: 26px; border-radius: 4px; border-left: 1px solid var(--baseline); }
+  .bar { height: 26px; border-radius: 0 4px 4px 0; min-width: 2px; position: relative; }
+  .val-in, .val-out {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .val-out { left: calc(100% + 8px); color: var(--ink-2); }
+  .barwrap { position: relative; display: flex; align-items: center; height: 26px; }
+
+  .tip {
+    position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 5;
+    background: var(--ink); color: var(--plane);
+    padding: 7px 10px; border-radius: 7px; font-size: 12.5px; line-height: 1.4;
+    white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s ease;
+    box-shadow: 0 4px 14px rgba(0,0,0,.18);
+  }
+  .row:hover .tip, .row:focus-within .tip { opacity: 1; }
+
+  /* ---- split ---- */
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; }
+  @media (max-width: 640px) { .split { grid-template-columns: 1fr; } }
+  .split .card { padding: 20px; }
+  .big { font-size: clamp(30px, 5.5vw, 44px); font-weight: 650; letter-spacing: -0.02em; line-height: 1; }
+  .meter { height: 10px; border-radius: 4px; background: var(--grid); margin: 14px 0 10px; overflow: hidden; }
+  .meter i { display: block; height: 100%; border-radius: 4px; }
+
+  /* ---- findings ---- */
+  ol.findings { list-style: none; counter-reset: f; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+  ol.findings > li { counter-increment: f; position: relative; padding-left: 46px; }
+  ol.findings > li::before {
+    content: counter(f);
+    position: absolute; left: 0; top: 2px;
+    width: 30px; height: 30px; border-radius: 8px;
+    background: var(--s1); color: #fff;
+    display: grid; place-items: center; font-size: 15px; font-weight: 650;
+  }
+  .f-title { font-size: 17px; font-weight: 620; margin: 3px 0 6px; letter-spacing: -0.01em; }
+  .f-body { color: var(--ink-2); font-size: 15px; margin: 0; }
+
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; }
+  code { background: var(--grid); padding: 1px 5px; border-radius: 4px; }
+
+  .scroller { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; min-width: 460px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--grid); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: none; }
+  tfoot td { font-weight: 620; border-top: 1px solid var(--baseline); }
+
+  details { margin-top: 16px; }
+  summary { cursor: pointer; font-size: 13.5px; color: var(--ink-2); }
+  summary:hover { color: var(--ink); }
+
+  .caveat { margin-top: 44px; padding-top: 20px; border-top: 1px solid var(--grid); color: var(--muted); font-size: 13px; }
+  .caveat p { margin: 0 0 7px; max-width: 74ch; }
+  .caveat b { color: var(--ink-2); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">Agent tooling · field note · n = 1</p>
+    <h1>The token cost of an environment mismatch</h1>
+    <p class="standfirst">
+      One Claude Code session, 2026-07-24. A Windows workstation driving two remote
+      Linux hosts over SSH. Both hosts run <b>fish</b>; the agent assumed POSIX bash.
+      The mismatch itself turned out to be cheap — what it cost depended almost
+      entirely on <em>what the agent was carrying when it hit one</em>.
+    </p>
+  </header>
+
+  <section>
+    <div class="hero">
+      <div class="tile">
+        <div class="val">~5,300</div>
+        <div class="lab">output tokens spent re-doing work</div>
+        <div class="sub">≈ 20–25% of the session's output</div>
+      </div>
+      <div class="tile">
+        <div class="val">~29,000</div>
+        <div class="lab">cumulative input tokens carrying the junk</div>
+        <div class="sub">but cached — see the inversion below</div>
+      </div>
+      <div class="tile">
+        <div class="val">~60:1</div>
+        <div class="lab">payback on a 25-token instruction line</div>
+        <div class="sub">in this session alone</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Where it went</h2>
+    <p class="sec-title">Four failed calls, two different causes</p>
+    <p class="sec-note">
+      Three were genuine shell-dialect mismatches. The fourth was a local
+      heredoc-nesting limitation that would have happened against a bash host too —
+      and it cost more than the other three combined, by a factor of seven.
+    </p>
+
+    <div class="card">
+      <div class="legend">
+        <span><i class="swatch" style="background:var(--s1)"></i> fish / bash mismatch</span>
+        <span><i class="swatch" style="background:var(--s2)"></i> local heredoc nesting</span>
+      </div>
+
+      <div class="rows">
+        <div class="row" tabindex="0">
+          <div class="rlab"><b>1 · shell variable</b>Unsupported use of '='</div>
+          <div class="barwrap">
+            <div class="track" style="flex:1">
+              <div class="bar" style="width:1.2%; background:var(--s1)"></div>
+              <span class="val-out" style="left:calc(1.2% + 8px)">~60</span>
+            </div>
+            <span class="tip">Failure 1 · fish · ~60 output tokens wasted, ~60 left in context</span>
+          </div>
+        </div>
+
+        <div class="row" tabindex="0">
+          <div class="rlab"><b>2 · heredoc redirect</b>Expected a string, found a redirection</div>
+          <div class="barwrap">
+            <div class="track" style="flex:1">
+              <div class="bar" style="width:2.2%; background:var(--s1)"></div>
+              <span class="val-out" style="left:calc(2.2% + 8px)">~110</span>
+            </div>
+            <span class="tip">Failure 2 · fish · ~110 output tokens wasted, ~80 left in context</span>
+          </div>
+        </div>
+
+        <div class="row" tabindex="0">
+          <div class="rlab"><b>3 · quote escaping</b>dumped docker usage text</div>
+          <div class="barwrap">
+            <div class="track" style="flex:1">
+              <div class="bar" style="width:2.4%; background:var(--s1)"></div>
+              <span class="val-out" style="left:calc(2.4% + 8px)">~120 <span style="color:var(--muted)">· +1,100 in context</span></span>
+            </div>
+            <span class="tip">Failure 3 · fish · ~120 output wasted — but ~1,100 tokens of docker help text left in context</span>
+          </div>
+        </div>
+
+        <div class="row" tabindex="0">
+          <div class="rlab"><b>4 · nested heredoc</b>19 KB document re-emitted</div>
+          <div class="barwrap">
+            <div class="track" style="flex:1">
+              <div class="bar" style="width:100%; background:var(--s2)"></div>
+              <span class="val-in" style="right:10px; color:#fff; font-weight:600">~5,000</span>
+            </div>
+            <span class="tip">Failure 4 · not fish · a 19,486-byte document emitted twice</span>
+          </div>
+        </div>
+      </div>
+
+      <details>
+        <summary>Table view — wasted output and context, per failure</summary>
+        <div class="scroller">
+          <table>
+            <thead>
+              <tr><th>#</th><th>Cause</th><th class="num">Output wasted</th><th class="num">Left in context</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>1</td><td>fish — <code>=</code> assignment</td><td class="num">~60</td><td class="num">~60</td></tr>
+              <tr><td>2</td><td>fish — heredoc redirection</td><td class="num">~110</td><td class="num">~80</td></tr>
+              <tr><td>3</td><td>fish — quote escaping</td><td class="num">~120</td><td class="num">~1,100</td></tr>
+              <tr><td>4</td><td>local heredoc nesting</td><td class="num">~5,000</td><td class="num">~5,000</td></tr>
+            </tbody>
+            <tfoot>
+              <tr><td colspan="2">Total</td><td class="num">~5,300</td><td class="num">~6,200</td></tr>
+            </tfoot>
+          </table>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section>
+    <h2>The inversion</h2>
+    <p class="sec-title">Context bloat is not the tax — re-emission is</p>
+    <p class="sec-note">
+      Output tokens are never cached and run roughly 5× input's per-token price.
+      Carried context is cached (a 1-hour TTL in this session), so re-reads bill
+      about 10%. Weighting both into input-equivalents flips the usual intuition.
+    </p>
+
+    <div class="split">
+      <div class="card">
+        <div class="big" style="color:var(--s2)">~26,500</div>
+        <div class="meter"><i style="width:90%; background:var(--s2)"></i></div>
+        <div class="lab" style="font-size:14px; color:var(--ink-2)">
+          <b style="color:var(--ink)">90%</b> — re-emitting the payload<br>
+          <span style="color:var(--muted); font-size:13px">5,300 output tokens × ~5</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="big" style="color:var(--s1)">~2,900</div>
+        <div class="meter"><i style="width:10%; background:var(--s1)"></i></div>
+        <div class="lab" style="font-size:14px; color:var(--ink-2)">
+          <b style="color:var(--ink)">10%</b> — carrying the junk<br>
+          <span style="color:var(--muted); font-size:13px">29,000 cumulative input × ~0.1 (cached)</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>What transfers</h2>
+    <p class="sec-title">Three findings</p>
+    <ol class="findings">
+      <li>
+        <p class="f-title">Cost scales with the payload in flight, not the severity of the mismatch.</p>
+        <p class="f-body">
+          The three real shell-dialect failures cost ~1,500 tokens between them — noise.
+          The trivial quoting failure cost ~10,000 purely because a 3,000-word document
+          was in flight. Agents should probe for environment constraints cheaply and
+          early, and never <em>learn</em> them while holding something large.
+          Write-locally-then-transfer beats inline heredoc for any sizable payload,
+          whatever the shell.
+        </p>
+      </li>
+      <li>
+        <p class="f-title">The knowledge existed, and arrived too late in the read order.</p>
+        <p class="f-body">
+          The target repository's own operations doc states verbatim that the login
+          shell is fish and that non-trivial commands should be piped through
+          <code>ssh host bash -s</code>. The agent read that file at turn 5 — after
+          burning two failures — and the passage names only one of the two fish hosts.
+          Correct knowledge, right repository, discovered after the cost was paid.
+          That is a discovery problem, not a capability problem.
+        </p>
+      </li>
+      <li>
+        <p class="f-title">The fix is asymmetrically cheap.</p>
+        <p class="f-body">
+          One line in a global instructions file — <em>“these hosts use fish; always
+          <code>ssh &lt;host&gt; bash -s</code>”</em> — costs ~25 tokens per session and
+          eliminates three of the four failures outright. About 60:1 payback in this
+          session, compounding across every future one.
+        </p>
+      </li>
+    </ol>
+  </section>
+
+  <div class="caveat">
+    <p><b>Method.</b> Token figures are character-count derived at ~3.7 chars/token; no token
+    counter was visible to the agent. Treat as ±25%.</p>
+    <p><b>Pricing assumptions.</b> The ~5× output-to-input ratio and ~10% cache-read rate are
+    typical industry shapes — verify against your own provider's card.</p>
+    <p><b>n = 1.</b> One session, one task, one agent, one environment. These are
+    order-of-magnitude figures meant to support a qualitative argument, not a benchmark.</p>
+  </div>
+
+</div>
+</body>
+</html>
