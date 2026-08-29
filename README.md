@@ -21,6 +21,23 @@ harness, the order things get discovered in.
 
 ## Findings
 
+### Verifying a "try it without installing" claim — 2026-08-29
+
+Tools that promise to run without touching your machine can be checked in one
+run, without a container and without reading the source first: redirect the
+environment variables defining home, temp and the package cache, run it for
+real, then diff. Measured here: 0 bytes in `HOME`, and a 6.9 MB temp directory
+the tool creates per invocation and does not remove — which is ordinary on
+Linux, where `/tmp` is swept, and merely untidy on Windows, where it isn't.
+
+The more useful result is an inversion. The residue is inert and deletable,
+while the actual exposure is that the command ends by spawning a
+fully-privileged agent session in your working directory, seeded with
+third-party instructions. A container would isolate the wrong thing.
+
+- 📄 [Write-up](Verifying-No-Install-Claims.md)
+- 📊 [Infographic](Verifying-No-Install-Claims.html) ([rendered preview](https://htmlpreview.github.io/?https://github.com/kenhia/ai-findings/blob/main/Verifying-No-Install-Claims.html))
+
 ### The token cost of an environment mismatch — 2026-07-24
 
 An agent session drove two remote Linux hosts over SSH. Both run **fish**; the

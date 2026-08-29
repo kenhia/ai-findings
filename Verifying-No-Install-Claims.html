@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verifying a "try it without installing" claim</title>
+<style>
+  /* Dark-only by design: one committed look, validated against the dark
+     surface (#1a1a19). Series steps are the dark column of the palette. */
+  :root {
+    color-scheme: dark;
+    --plane:      #0d0d0d;
+    --surface:    #1a1a19;
+    --ink:        #ffffff;
+    --ink-2:      #c3c2b7;
+    --muted:      #898781;
+    --grid:       #2c2c2a;
+    --baseline:   #383835;
+    --border:     rgba(255,255,255,0.10);
+    --s1:         #3987e5;
+    --s2:         #d95926;
+    --shadow:     0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--plane); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.55; font-size: 16px;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 48px 20px 72px; }
+  header { margin-bottom: 40px; }
+  .eyebrow { font-size: 12px; letter-spacing: .09em; text-transform: uppercase;
+    color: var(--muted); font-weight: 600; margin: 0 0 10px; }
+  h1 { font-size: clamp(28px, 5vw, 42px); line-height: 1.15; margin: 0 0 14px; letter-spacing: -0.02em; }
+  .standfirst { font-size: 17px; color: var(--ink-2); margin: 0; max-width: 62ch; }
+  section { margin-top: 44px; }
+  h2 { font-size: 12px; letter-spacing: .09em; text-transform: uppercase;
+    color: var(--muted); font-weight: 600; margin: 0 0 6px; }
+  .sec-title { font-size: 22px; line-height: 1.25; margin: 0 0 8px; letter-spacing: -0.01em; }
+  .sec-note { color: var(--ink-2); margin: 0 0 22px; max-width: 66ch; font-size: 15px; }
+  .card { background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 22px 22px 18px; box-shadow: var(--shadow); }
+  .hero { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px; box-shadow: var(--shadow); }
+  .tile .val { font-size: clamp(26px, 4.6vw, 38px); font-weight: 650; letter-spacing: -0.02em; line-height: 1.05; }
+  .tile .lab { font-size: 13px; color: var(--ink-2); margin-top: 7px; }
+  .tile .sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  @media (max-width: 640px) { .hero { grid-template-columns: 1fr; } }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; margin: 0 0 18px; font-size: 13px; color: var(--ink-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 7px; }
+  .swatch { width: 11px; height: 11px; border-radius: 3px; flex: none; display: inline-block; }
+  .rows { display: flex; flex-direction: column; gap: 2px; }
+  .row { display: grid; grid-template-columns: minmax(170px, 38%) 1fr; gap: 14px;
+    align-items: center; padding: 5px 0; position: relative; }
+  .row:hover .track { background: var(--grid); }
+  .rlab { font-size: 13px; color: var(--muted); text-align: right; line-height: 1.35; }
+  .rlab b { color: var(--ink); font-weight: 600; display: block; font-size: 13px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .track { position: relative; height: 26px; border-radius: 4px;
+    border-left: 1px solid var(--baseline); display: flex; align-items: center; }
+  .barwrap { position: relative; height: 26px; }
+  .bar { height: 26px; border-radius: 0 4px 4px 0; min-width: 2px; }
+  .val-out { position: absolute; top: 50%; transform: translateY(-50%);
+    font-size: 12.5px; font-variant-numeric: tabular-nums;
+    white-space: nowrap; color: var(--ink-2); }
+  .zero { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums;
+    padding-left: 10px; }
+  .tip { position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 5;
+    background: var(--ink); color: var(--plane); font-size: 12px; line-height: 1.4;
+    padding: 7px 10px; border-radius: 7px; max-width: 340px; opacity: 0;
+    pointer-events: none; transition: opacity .12s; font-weight: 500; }
+  .row:hover .tip { opacity: 1; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.t th { text-align: left; font-size: 11.5px; letter-spacing: .07em;
+    text-transform: uppercase; color: var(--muted); font-weight: 600;
+    padding: 0 10px 9px 0; border-bottom: 1px solid var(--border); }
+  table.t td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--grid); color: var(--ink-2); vertical-align: top; }
+  table.t td.k { color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+  .callout { border-left: 2px solid var(--s1); padding: 2px 0 2px 16px; margin: 22px 0 0; }
+  .callout p { margin: 0; color: var(--ink-2); font-size: 15px; }
+  .callout b { color: var(--ink); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .88em; background: var(--grid); padding: 1px 5px; border-radius: 4px; color: var(--ink-2); }
+  pre { background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px 18px; overflow-x: auto; margin: 0; }
+  pre code { background: none; padding: 0; font-size: 13px; line-height: 1.6; color: var(--ink-2); }
+  footer { margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--border);
+    color: var(--muted); font-size: 13px; }
+  footer p { margin: 0 0 7px; max-width: 70ch; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">Field note &middot; agent tooling</p>
+    <h1>Verifying a &ldquo;try it without installing&rdquo; claim</h1>
+    <p class="standfirst">You do not need a container to find out what a tool leaves behind.
+    Redirect the environment variables that define <em>home</em>, <em>temp</em> and the package
+    cache, run it for real, and count what lands. The answer here was &ldquo;yes, but&rdquo; &mdash;
+    and the residue turned out to be the least interesting part.</p>
+  </header>
+
+  <section>
+    <h2>Result</h2>
+    <div class="hero">
+      <div class="tile">
+        <div class="val" style="color:var(--s1)">0 bytes</div>
+        <div class="lab">landed in <code>HOME</code></div>
+        <div class="sub">the headline claim holds</div>
+      </div>
+      <div class="tile">
+        <div class="val" style="color:var(--s1)">6.9 MB</div>
+        <div class="lab">left in <code>TEMP</code>, per run</div>
+        <div class="sub">ordinary on Linux; accrues on Windows</div>
+      </div>
+      <div class="tile">
+        <div class="val">1 of 2</div>
+        <div class="lab">temp dirs the tool removes</div>
+        <div class="sub">the clone yes, the skill copy no</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Where it landed</h2>
+    <p class="sec-title">18 MB total &mdash; but only 6.9 MB of it is the tool&rsquo;s doing</p>
+    <p class="sec-note">Attributing the whole figure to the tool would make a punchier number and a
+    wrong one. Two of these locations are what <em>any</em> <code>npx</code> invocation of
+    <em>any</em> package produces.</p>
+    <div class="card">
+      <div class="legend">
+        <span><i class="swatch" style="background:#3987e5"></i> the tool&rsquo;s own residue</span>
+        <span><i class="swatch" style="background:#d95926"></i> npx mechanism &mdash; any package does this</span>
+      </div>
+      <div class="rows">
+
+        <div class="row">
+          <div class="rlab"><b>_npx cache</b>the CLI package itself</div>
+          <div class="barwrap">
+            <div class="track"><div class="bar" style="width:100%;background:#d95926"></div></div>
+            <span class="val-out" style="left:calc(100% + 8px)">7.9 MB</span>
+            <span class="tip">Persists until <code>npm cache clean</code>. Size tracks the package&rsquo;s dependency tree, not this tool.</span>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="rlab"><b>TEMP/skills-use-*</b>the fetched skill</div>
+          <div class="barwrap">
+            <div class="track"><div class="bar" style="width:87.3%;background:#3987e5"></div></div>
+            <span class="val-out" style="left:calc(87.3% + 8px)">6.9 MB &nbsp;&mdash;&nbsp;left in place</span>
+            <span class="tip">Created per invocation and not unlinked. Ordinary for a temp directory &mdash; the asymmetry is the interesting part, not the bytes.</span>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="rlab"><b>node-compile-cache</b>Node&rsquo;s own</div>
+          <div class="barwrap">
+            <div class="track"><div class="bar" style="width:40.5%;background:#d95926"></div></div>
+            <span class="val-out" style="left:calc(40.5% + 8px)">3.2 MB</span>
+            <span class="tip">Set by npm itself. Unrelated to which package you ran.</span>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="rlab"><b>HOME</b>profile, config, lockfiles</div>
+          <div class="barwrap">
+            <div class="track"><span class="zero">0 bytes &mdash; untouched</span></div>
+            <span class="tip">No skills directory, no config, no lock file, nothing added to PATH.</span>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="rlab"><b>working directory</b>the repo you ran it in</div>
+          <div class="barwrap">
+            <div class="track"><span class="zero">0 bytes &mdash; untouched</span></div>
+            <span class="tip">Nothing written to the project by the command itself.</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Is that a leak?</h2>
+    <p class="sec-title">Mostly no &mdash; and the platform decides</p>
+    <p class="sec-note">Writing transient files into the OS temp directory is normal, expected
+    behaviour. Sweeping that directory is the platform&rsquo;s job, not the
+    application&rsquo;s.</p>
+    <div class="card">
+      <table class="t">
+        <thead><tr><th style="width:22%">Platform</th><th>What happens to it</th><th style="width:26%">Practical cost</th></tr></thead>
+        <tbody>
+          <tr>
+            <td class="k">Linux</td>
+            <td><code>/tmp</code> is cleared on reboot, and typically aged out by <code>systemd-tmpfiles</code> besides. Nobody would call this a leak here.</td>
+            <td>nothing</td>
+          </tr>
+          <tr>
+            <td class="k">Windows</td>
+            <td><code>%TEMP%</code> has no equivalent automatic sweep. Storage Sense and Disk Cleanup handle it when enabled; otherwise it is something a user clears occasionally.</td>
+            <td>a few MB per run until you next clean <code>TEMP</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      <p>What survives the correction is the <b>asymmetry</b>, not the residue: the tool cleans up
+      one of its two temp directories and not the other. That reads like an intention to clean left
+      half-finished rather than a deliberate choice. Worth knowing; <b>not worth an issue</b>.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>The method</h2>
+    <p class="sec-title">Three environment variables and a diff</p>
+    <p class="sec-note">Node resolves <code>os.homedir()</code> from <code>USERPROFILE</code> /
+    <code>HOME</code> and <code>os.tmpdir()</code> from <code>TEMP</code> / <code>TMPDIR</code>;
+    npm resolves its cache from <code>npm_config_cache</code>. Point all three somewhere
+    disposable and the residue lands where you can count it.</p>
+    <pre><code>SB=/some/scratch/sandbox
+mkdir -p "$SB"/home "$SB"/tmp "$SB"/npmcache "$SB"/cwd
+cd "$SB/cwd"
+
+env -i PATH="$PATH" SYSTEMROOT="$SYSTEMROOT" \
+    USERPROFILE="$SB/home" HOME="$SB/home" \
+    TEMP="$SB/tmp" TMP="$SB/tmp" TMPDIR="$SB/tmp" \
+    npm_config_cache="$SB/npmcache" \
+    DO_NOT_TRACK=1 DISABLE_TELEMETRY=1 \
+    npx -y &lt;package&gt; &lt;command&gt;
+
+find "$SB/home"
+du -sh "$SB"/*</code></pre>
+  </section>
+
+  <section>
+    <h2>The inversion</h2>
+    <p class="sec-title">The files were the least interesting result</p>
+    <p class="sec-note">With an <code>--agent</code> flag supplied, the command ends in a process
+    spawn: it launches your coding agent in the current working directory, seeded with the fetched
+    skill&rsquo;s 14 KB instruction document, under whatever permission mode you normally run.</p>
+    <div class="callout">
+      <p>A container would isolate <b>18 MB of inert files that need no isolating</b>, while the
+      actual blast radius is a fully-privileged agent session on the code you care about.
+      Reading the fetched instruction document costs a minute and addresses the real exposure.
+      Omitting <code>--agent</code> prints the prompt to stdout and exits &mdash; no spawn, no
+      nested session, and you get to read what you were about to be handed.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Limits</h2>
+    <p class="sec-title">What this technique does not catch</p>
+    <table class="t">
+      <thead><tr><th style="width:32%">Escape</th><th>Why it gets past the redirect</th></tr></thead>
+      <tbody>
+        <tr><td class="k">hardcoded paths</td><td>A tool building <code>~/...</code> by string concatenation, or reading a platform known-folder API, never consults the variables you set.</td></tr>
+        <tr><td class="k">child processes</td><td>Anything spawned that re-reads the real environment writes to your actual profile.</td></tr>
+        <tr><td class="k">network &amp; spawn</td><td>Nothing is sandboxed. It answers &ldquo;what landed on disk&rdquo;, not &ldquo;what did it do&rdquo;.</td></tr>
+        <tr><td class="k">other code paths</td><td>A clean result is evidence about <em>this</em> run, on this platform, with these arguments &mdash; not an audit.</td></tr>
+      </tbody>
+    </table>
+    <div class="callout">
+      <p>If those limits matter for your case, that is exactly when the container earns its keep
+      &mdash; but now you reach for it <b>on evidence rather than on unease</b>.</p>
+    </div>
+  </section>
+
+  <footer>
+    <p><b>Method &amp; caveats.</b> n&nbsp;=&nbsp;1: one tool (<code>skills@1.5.23</code>), one
+    platform (Windows 11, git-bash, Node&nbsp;24), one command, one run. Nothing here generalises
+    to the ecosystem &mdash; the <em>method</em> is what generalises.</p>
+    <p>Sizes are <code>du -sh</code> output rounded to 0.1&nbsp;MB, measured once immediately after
+    a single invocation; the <code>_npx</code> figure varies with the package&rsquo;s dependency
+    tree. The surviving directory was confirmed two independent ways &mdash; on disk, and in the
+    bundled CLI&rsquo;s cleanup path, which unlinks the clone but not the materialised copy. No
+    upstream issue was filed, and on reflection none is warranted.</p>
+    <p>The Linux <code>/tmp</code> behaviour is stated from general platform convention, not
+    measured &mdash; this run was on Windows only, and <code>systemd-tmpfiles</code> ageing policy
+    varies by distribution.</p>
+    <p>&ldquo;0 bytes in HOME&rdquo; is the measurement; &ldquo;it installs nothing&rdquo; is an
+    inference from a single run.</p>
+  </footer>
+
+</div>
+</body>
+</html>
