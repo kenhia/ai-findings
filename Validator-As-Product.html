@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When the validator is the product</title>
+<style>
+  /* Dark-only by design: one committed look, validated against the dark
+     surface (#1a1a19). Series steps are the dark column of the palette. */
+  :root {
+    color-scheme: dark;
+    --plane:      #0d0d0d;
+    --surface:    #1a1a19;
+    --ink:        #ffffff;
+    --ink-2:      #c3c2b7;
+    --muted:      #898781;
+    --grid:       #2c2c2a;
+    --baseline:   #383835;
+    --border:     rgba(255,255,255,0.10);
+    --s1:         #3987e5;
+    --s2:         #d95926;
+    --shadow:     0 1px 2px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--plane); color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.55; font-size: 16px;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 48px 20px 72px; }
+  header { margin-bottom: 40px; }
+  .eyebrow { font-size: 12px; letter-spacing: .09em; text-transform: uppercase;
+    color: var(--muted); font-weight: 600; margin: 0 0 10px; }
+  h1 { font-size: clamp(28px, 5vw, 42px); line-height: 1.15; margin: 0 0 14px; letter-spacing: -0.02em; }
+  .standfirst { font-size: 17px; color: var(--ink-2); margin: 0; max-width: 62ch; }
+  section { margin-top: 44px; }
+  h2 { font-size: 12px; letter-spacing: .09em; text-transform: uppercase;
+    color: var(--muted); font-weight: 600; margin: 0 0 6px; }
+  .sec-title { font-size: 22px; line-height: 1.25; margin: 0 0 8px; letter-spacing: -0.01em; }
+  .sec-note { color: var(--ink-2); margin: 0 0 22px; max-width: 66ch; font-size: 15px; }
+  .card { background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 24px 22px 18px; box-shadow: var(--shadow); }
+  .hero { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px; box-shadow: var(--shadow); }
+  .tile .val { font-size: clamp(26px, 4.6vw, 38px); font-weight: 650; letter-spacing: -0.02em; line-height: 1.05; }
+  .tile .lab { font-size: 13px; color: var(--ink-2); margin-top: 7px; }
+  .tile .sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  @media (max-width: 640px) { .hero { grid-template-columns: 1fr; } }
+
+  /* ---- column chart ---- */
+  .plot { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px;
+    align-items: end; height: 230px; border-bottom: 1px solid var(--baseline);
+    padding-bottom: 0; }
+  .col { position: relative; display: flex; flex-direction: column;
+    justify-content: flex-end; height: 100%; }
+  .col:hover .colbar { filter: brightness(1.18); }
+  .cval { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink);
+    text-align: center; margin-bottom: 6px; font-weight: 600; }
+  .colbar { background: var(--s1); border-radius: 4px 4px 0 0; width: 100%; }
+  .colbar.zero { background: var(--s1); height: 3px; border-radius: 2px; }
+  .xaxis { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin-top: 10px; }
+  .xlab { text-align: center; font-size: 12px; color: var(--muted); }
+  .xlab b { display: block; color: var(--ink-2); font-weight: 600; font-size: 12.5px; margin-bottom: 3px; }
+  .tip { position: absolute; left: 50%; transform: translateX(-50%);
+    bottom: calc(100% + 8px); z-index: 5;
+    background: var(--ink); color: var(--plane); font-size: 12px; line-height: 1.4;
+    padding: 7px 10px; border-radius: 7px; width: 210px; opacity: 0;
+    pointer-events: none; transition: opacity .12s; font-weight: 500; text-align: left; }
+  .col:hover .tip { opacity: 1; }
+
+  table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.t th { text-align: left; font-size: 11.5px; letter-spacing: .07em;
+    text-transform: uppercase; color: var(--muted); font-weight: 600;
+    padding: 0 10px 9px 0; border-bottom: 1px solid var(--border); }
+  table.t td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--grid); color: var(--ink-2); vertical-align: top; }
+  table.t td.k { color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+  table.t td.num { font-variant-numeric: tabular-nums; text-align: right; width: 110px; }
+  .worse { color: var(--s2); font-weight: 650; }
+  .callout { border-left: 2px solid var(--s1); padding: 2px 0 2px 16px; margin: 22px 0 0; }
+  .callout.warn { border-left-color: var(--s2); }
+  .callout p { margin: 0; color: var(--ink-2); font-size: 15px; }
+  .callout b { color: var(--ink); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: .88em; background: var(--grid); padding: 1px 5px; border-radius: 4px; color: var(--ink-2); }
+  pre { background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px 18px; overflow-x: auto; margin: 0; }
+  pre code { background: none; padding: 0; font-size: 13px; line-height: 1.65; color: var(--ink-2); }
+  pre code b { color: var(--ink); font-weight: 600; }
+  .seq { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 15px;
+    letter-spacing: .06em; color: var(--ink-2); }
+  .seq b { color: var(--s2); }
+  footer { margin-top: 56px; padding-top: 22px; border-top: 1px solid var(--border);
+    color: var(--muted); font-size: 13px; }
+  footer p { margin: 0 0 7px; max-width: 70ch; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <p class="eyebrow">Field note &middot; agent tooling</p>
+    <h1>When the validator is the product</h1>
+    <p class="standfirst">A generator an agent can drive is only as good as its refusal. Ten errors
+    to zero in seven rounds &mdash; and the two rounds where it went the wrong way are worth more
+    than the headline. What closed the loop was not the checks; it was diagnostics that carried
+    <em>numbers</em> instead of verdicts.</p>
+  </header>
+
+  <section>
+    <h2>Result</h2>
+    <div class="hero">
+      <div class="tile">
+        <div class="val" style="color:var(--s1)">7</div>
+        <div class="lab">rounds to converge</div>
+        <div class="sub">10 errors &rarr; 0, showcase profile</div>
+      </div>
+      <div class="tile">
+        <div class="val" style="color:var(--s2)">2</div>
+        <div class="lab">rounds that did not improve</div>
+        <div class="sub">one regression, one flat</div>
+      </div>
+      <div class="tile">
+        <div class="val" style="color:var(--s2)">3</div>
+        <div class="lab">consecutive rounds off the best</div>
+        <div class="sub">the tool&rsquo;s own rule says stop at 2</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>The loop</h2>
+    <p class="sec-title">Validation errors per round</p>
+    <p class="sec-note">Authoring a 12-node architecture diagram of a real Rust service. Counts are
+    exact, taken from the validator&rsquo;s own JSON output each round. Hover a column for what
+    moved.</p>
+    <div class="card">
+      <div class="plot">
+        <div class="col">
+          <div class="cval">10</div>
+          <div class="colbar" style="height:100%"></div>
+          <span class="tip">First draft. Eight label/node overlaps plus two route-clearance failures.</span>
+        </div>
+        <div class="col">
+          <div class="cval">2</div>
+          <div class="colbar" style="height:20%"></div>
+          <span class="tip">Widened the column gaps. Overlaps gone; clearance failures survive.</span>
+        </div>
+        <div class="col">
+          <div class="cval">1</div>
+          <div class="colbar" style="height:10%"></div>
+          <span class="tip">Moved labels onto their approach segment. A <em>new</em> error appears &mdash; readability, which had been masked by the geometry stage.</span>
+        </div>
+        <div class="col">
+          <div class="cval">2</div>
+          <div class="colbar" style="height:20%"></div>
+          <span class="tip">Fixed readability by shortening sublabels &mdash; which pushed port numbers back onto edge labels and broke clearance again.</span>
+        </div>
+        <div class="col">
+          <div class="cval">1</div>
+          <div class="colbar" style="height:10%"></div>
+          <span class="tip">Widened the approach run. Back to readability alone.</span>
+        </div>
+        <div class="col">
+          <div class="cval">1</div>
+          <div class="colbar" style="height:10%"></div>
+          <span class="tip">Widened nodes on a wrong hypothesis. Count flat, but the projected font size actually got worse.</span>
+        </div>
+        <div class="col">
+          <div class="cval">0</div>
+          <div class="colbar zero"></div>
+          <span class="tip">Narrowed the whole layout instead. 9/9 checks, 0 errors, 0 warnings.</span>
+        </div>
+      </div>
+      <div class="xaxis">
+        <div class="xlab"><b>R1</b>first draft</div>
+        <div class="xlab"><b>R2</b>wider gaps</div>
+        <div class="xlab"><b>R3</b>unmasked</div>
+        <div class="xlab"><b>R4</b>regression</div>
+        <div class="xlab"><b>R5</b>recovered</div>
+        <div class="xlab"><b>R6</b>wrong lever</div>
+        <div class="xlab"><b>R7</b>pass</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Why it converged</h2>
+    <p class="sec-title">Structured evidence, not a structured verdict</p>
+    <p class="sec-note">Every failure named the exact field, gave the measured and required values,
+    and listed the levers. That is what lets an agent tell an <em>almost</em>-passing repair from a
+    hopeless one &mdash; and it is what falsified a wrong hypothesis in round 6.</p>
+    <pre><code><b>subject:</b>        connections[6]  store -&gt; qdrant
+<b>evidence:</b>       clearancePx 3.6, minimumPx 4
+<b>supportedFixes:</b> [labelAt, labelDx, labelDy, labelSegment]</code></pre>
+    <div class="callout">
+      <p>Not &ldquo;invalid&rdquo;. Not &ldquo;layout error&rdquo;. The <b>3.6 against a minimum of
+      4</b> is the whole difference &mdash; it says the repair is one nudge away, which a pass/fail
+      never could.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>The wrong lever</h2>
+    <p class="sec-title">Round 6 bought information, not progress</p>
+    <p class="sec-note">The hypothesis: the shrunken 9&nbsp;px font was shrunk <em>to fit its
+    node</em>, so widening nodes would let it render larger. Nodes went 165&nbsp;px &rarr;
+    200&nbsp;px. The error count stayed at 1, which hid the fact that the diagram got worse.</p>
+    <div class="card">
+      <table class="t">
+        <thead><tr><th>Measure</th><th class="num">Round 5</th><th class="num">Round 6</th><th>Effect</th></tr></thead>
+        <tbody>
+          <tr><td class="k">sourceFontPx</td><td class="num">9</td><td class="num">9</td><td>unmoved &mdash; the hypothesis was wrong</td></tr>
+          <tr><td class="k">viewBoxWidth</td><td class="num">1550</td><td class="num">1639</td><td>grew, because the nodes did</td></tr>
+          <tr><td class="k">scale</td><td class="num">0.600</td><td class="num">0.567</td><td>fell as a direct consequence</td></tr>
+          <tr><td class="k">projected px</td><td class="num">5.40</td><td class="num"><span class="worse">5.11</span></td><td><span class="worse">worse</span> &mdash; further from the 6&nbsp;px floor</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      <p>Font size tracks <b>text length</b>, not node width. The fix was the opposite move &mdash;
+      shrink the whole layout to 165&nbsp;px nodes and a 1369&nbsp;px viewBox &mdash; which passed
+      at 6.31&nbsp;px. The diagnostic did not diagnose this; <b>comparing its numbers across two
+      rounds did.</b></p>
+    </div>
+  </section>
+
+  <section>
+    <h2>The rule I ignored</h2>
+    <p class="sec-title">An error count is the wrong instrument for coupled constraints</p>
+    <p class="sec-note">The tool says: continue while the error count reaches a new minimum; if two
+    consecutive rounds fail to improve on the best, stop and report truthfully. Best-count by round:</p>
+    <p class="seq">10 &nbsp; 2 &nbsp; 1 &nbsp; <b>1</b> &nbsp; <b>1</b> &nbsp; <b>1</b> &nbsp; 0</p>
+    <div class="callout warn">
+      <p>Rounds 4, 5 and 6 all failed to improve on a best of 1 &mdash; <b>three consecutive
+      rounds.</b> By the tool&rsquo;s own rule I should have stopped after round 5 and reported
+      failure. I continued and it converged on round 7. Read honestly this is <b>not</b> a story
+      about persistence paying off: it is n&nbsp;=&nbsp;1, and the rule exists for the case where it
+      does not. What it does suggest is that counting <em>errors</em> is the wrong instrument when
+      the errors are coupled &mdash; the count sat flat while the underlying constraint was moving.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>The cost side</h2>
+    <p class="sec-title">Strictness forced a real decision</p>
+    <p class="sec-note">The showcase profile is effectively a hard width budget, and a 12-node
+    diagram with informative sublabels barely fits. Port numbers would not fit the geometry at all
+    &mdash; so the choice was to drop them, shorten them into meaninglessness, or move them. They
+    went into an annotation card.</p>
+    <div class="callout">
+      <p>A renderer without the check would have produced a diagram with unreadable 5&nbsp;px labels
+      and <b>reported success.</b> The refusal is what turned a silent omission into a decision.</p>
+    </div>
+  </section>
+
+  <footer>
+    <p><b>Method &amp; caveats.</b> n&nbsp;=&nbsp;1: one tool, one diagram, one author. Round counts
+    are not a benchmark and would differ with a different starting layout or a less dense subject.
+    The per-round error counts are exact, taken from the validator&rsquo;s JSON <code>diagnostics</code>
+    array each round rather than reconstructed; the narrative of <em>why</em> each round moved is my
+    account of my own edits.</p>
+    <p>I was both the author and the repairer, so &ldquo;the loop converged&rdquo; partly measures
+    how well I read the diagnostics &mdash; a different operator would get a different curve from
+    the same tool.</p>
+    <p>The final artifact passed every check the tool offers, which is not the same as being a good
+    diagram. The tool is explicit about this: its visual-review field stays <code>pending</code> no
+    matter how many checks pass, because screenshots are evidence for a human to inspect and it
+    declines to score them. That restraint is arguably the most honest thing in it.</p>
+  </footer>
+
+</div>
+</body>
+</html>

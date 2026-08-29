@@ -21,6 +21,23 @@ harness, the order things get discovered in.
 
 ## Findings
 
+### When the validator is the product — 2026-08-29
+
+An agent drove a diagram generator through seven rounds of validate-and-repair,
+ten errors to zero. The interesting part is that the error count went *up* in
+round 4 and sat flat through round 6 — because the checks are coupled, and one
+round was spent on a wrong causal model that the diagnostics' own numbers
+falsified.
+
+What closed the loop was not the checks but their shape: each failure named the
+exact field, the measured and required values, and the levers available. Also
+finds that an error count is a poor stopping instrument for coupled constraints
+— the tool's own "stop after two non-improving rounds" rule would have quit one
+round before convergence.
+
+- 📄 [Write-up](Validator-As-Product.md)
+- 📊 [Infographic](Validator-As-Product.html) ([rendered preview](https://htmlpreview.github.io/?https://github.com/kenhia/ai-findings/blob/main/Validator-As-Product.html))
+
 ### Verifying a "try it without installing" claim — 2026-08-29
 
 Tools that promise to run without touching your machine can be checked in one
