@@ -21,6 +21,26 @@ harness, the order things get discovered in.
 
 ## Findings
 
+### One Black Screen, Five Different Bugs — 2026-08-29
+
+Installing Kubuntu on a 2016 Surface Studio 1, debugged blind over ssh with a
+human watching the panel. A black screen is the least informative failure state
+a computer has — every layer of the display stack collapses to the same pixel
+state when it fails. What worked was laddering a deliberately dumb visual
+witness up the stack (backlight glow → white root window → glxgears → greeter
+mock → real session), each rung confirmed by eyeball, each failure pinned to
+exactly one layer.
+
+The single symptom decomposed into five unrelated bugs: nouveau can't drive the
+dual-tile panel, Qt 6's auto-picked RHI backend renders black, every fullscreen
+GL compositor presents black, SDDM's session choice is a three-layer config
+precedence maze, and NVIDIA temporal dithering shimmers. Sidebars: the NVMe
+drive Linux can never see (Intel RST remap, no UEFI toggle), and `pkill -f`
+killing its own ssh session in a way that impersonates a network drop.
+
+- 📄 [Write-up](One-Black-Screen-Five-Bugs.md)
+- 📊 [Infographic](One-Black-Screen-Five-Bugs.html) ([rendered preview](https://htmlpreview.github.io/?https://github.com/kenhia/ai-findings/blob/main/One-Black-Screen-Five-Bugs.html))
+
 ### When the validator is the product — 2026-08-29
 
 An agent drove a diagram generator through seven rounds of validate-and-repair,

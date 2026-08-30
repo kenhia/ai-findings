@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One Black Screen, Five Different Bugs</title>
+<style>
+  :root {
+    --surface: #1a1a19;
+    --card: #232321;
+    --ink: #e8e6e3;
+    --muted: #a09d98;
+    --faint: #6e6b66;
+    --hairline: #33312e;
+    --blue: #3987e5;
+    --orange: #d95926;
+    --blue-dim: rgba(57,135,229,.14);
+    --orange-dim: rgba(217,89,38,.14);
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--surface); color: var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    margin: 0; padding: 2.2rem 1.4rem 2.6rem; line-height: 1.5;
+  }
+  .wrap { max-width: 62rem; margin: 0 auto; }
+  header { margin-bottom: 1.8rem; }
+  .eyebrow { font-size: .72rem; letter-spacing: .16em; text-transform: uppercase; color: var(--blue); font-weight: 600; margin: 0 0 .4rem; }
+  h1 { font-size: 1.9rem; margin: 0 0 .5rem; letter-spacing: -.01em; }
+  .sub { color: var(--muted); max-width: 46rem; margin: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .9rem; }
+  .chip { font-family: ui-monospace, Consolas, monospace; font-size: .7rem; color: var(--muted); border: 1px solid var(--hairline); border-radius: 3px; padding: .18rem .5rem; white-space: nowrap; }
+  .chip b { color: var(--ink); font-weight: 600; }
+
+  h2 { font-size: .8rem; letter-spacing: .13em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--hairline); padding-bottom: .4rem; margin: 2rem 0 1rem; }
+
+  /* witness ladder */
+  .ladder { display: grid; gap: .55rem; }
+  .rung {
+    display: grid; grid-template-columns: 2.2rem 1fr auto; gap: .9rem; align-items: center;
+    background: var(--card); border: 1px solid var(--hairline); border-radius: 6px;
+    padding: .65rem .9rem; position: relative;
+  }
+  .rungno {
+    width: 1.7rem; height: 1.7rem; border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: .8rem; font-weight: 700;
+    background: var(--blue-dim); color: var(--blue); border: 1px solid var(--blue);
+  }
+  .rung.fail .rungno { background: var(--orange-dim); color: var(--orange); border-color: var(--orange); }
+  .rung h3 { margin: 0; font-size: .95rem; }
+  .rung .dep { color: var(--faint); font-size: .78rem; }
+  .rung code { font-family: ui-monospace, Consolas, monospace; font-size: .8em; color: var(--muted); background: var(--surface); border: 1px solid var(--hairline); border-radius: 3px; padding: .05em .35em; }
+  .badge {
+    font-size: .72rem; font-weight: 700; letter-spacing: .08em; white-space: nowrap;
+    padding: .28rem .6rem; border-radius: 4px;
+  }
+  .badge.pass { color: var(--blue); background: var(--blue-dim); border: 1px solid var(--blue); }
+  .badge.fail { color: var(--orange); background: var(--orange-dim); border: 1px solid var(--orange); }
+  .ladder-note { color: var(--faint); font-size: .8rem; margin-top: .6rem; max-width: 46rem; }
+
+  /* bug cards */
+  .bugs { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .7rem; }
+  .bug { background: var(--card); border: 1px solid var(--hairline); border-radius: 6px; padding: .8rem .95rem; }
+  .bug .tag { font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--orange); font-weight: 700; }
+  .bug h3 { margin: .25rem 0 .35rem; font-size: .98rem; }
+  .bug p { margin: 0 0 .45rem; font-size: .84rem; color: var(--muted); }
+  .bug .fix { font-size: .8rem; color: var(--ink); }
+  .bug .fix::before { content: "fix "; font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--blue); font-weight: 700; }
+  .bug code { font-family: ui-monospace, Consolas, monospace; font-size: .82em; color: var(--ink); background: var(--surface); border: 1px solid var(--hairline); border-radius: 3px; padding: .04em .3em; }
+  .hypo { font-size: .68rem; color: var(--faint); border: 1px dashed var(--faint); border-radius: 3px; padding: .05rem .4rem; margin-left: .3rem; vertical-align: middle; }
+
+  /* sidebars */
+  .side { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: .7rem; }
+  .side .bug .tag { color: var(--blue); }
+
+  footer { margin-top: 2rem; border-top: 1px solid var(--hairline); padding-top: .8rem; color: var(--faint); font-size: .76rem; max-width: 50rem; }
+</style>
+</head>
+<body data-palette="#3987e5,#d95926">
+<div class="wrap">
+  <header>
+    <p class="eyebrow">ai-findings · field note · 2026-08-29</p>
+    <h1>One Black Screen, Five Different Bugs</h1>
+    <p class="sub">Installing Kubuntu on a 2016 Surface Studio 1, debugged blind over ssh.
+    Every layer of a display stack fails to the same pixel state — so the fix was a
+    ladder of deliberately dumb visual witnesses, one rung per layer, a human eyeball
+    confirming each.</p>
+    <div class="chips">
+      <span class="chip"><b>Surface Studio 1</b> · GTX 980M</span>
+      <span class="chip">panel: <b>2 × 2250×3000</b> eDP tiles</span>
+      <span class="chip">Kubuntu <b>26.04.1</b> · kernel 7.0</span>
+      <span class="chip">NVIDIA <b>580.173.02</b> (Maxwell legacy)</span>
+    </div>
+  </header>
+
+  <h2>The witness ladder — dumbest test first</h2>
+  <div class="ladder">
+    <div class="rung">
+      <span class="rungno">1</span>
+      <div><h3>Backlight glow, dark room</h3><div class="dep">depends on: panel power only</div></div>
+      <span class="badge pass">LIT</span>
+    </div>
+    <div class="rung">
+      <span class="rungno">2</span>
+      <div><h3>White root window <code>Xorg -retro</code> + <code>xsetroot -solid white</code></h3><div class="dep">+ kernel driver, modeset, 2D</div></div>
+      <span class="badge pass">WHITE</span>
+    </div>
+    <div class="rung">
+      <span class="rungno">3</span>
+      <div><h3>Spinning gears <code>glxgears</code></h3><div class="dep">+ OpenGL presentation</div></div>
+      <span class="badge pass">VISIBLE</span>
+    </div>
+    <div class="rung fail">
+      <span class="rungno">4</span>
+      <div><h3>Login screen mock <code>sddm-greeter-qt6 --test-mode</code></h3><div class="dep">+ Qt Quick rendering &nbsp;→&nbsp; exposed bug #2</div></div>
+      <span class="badge fail">BLACK</span>
+    </div>
+    <div class="rung fail">
+      <span class="rungno">5</span>
+      <div><h3>Real session login</h3><div class="dep">+ compositor, session routing &nbsp;→&nbsp; exposed bugs #3 and #4</div></div>
+      <span class="badge fail">BLACK</span>
+    </div>
+  </div>
+  <p class="ladder-note">Run the witnesses on a <em>hand-started</em> X server, not the login
+  manager's — on this machine every hand-run test passed while every SDDM-managed screen
+  was black, which is itself the diagnosis. In a dark room, paint the screen white:
+  it separates “no backlight” from “no image,” two bug classes that look identical in daylight.</p>
+
+  <h2>The five bugs, untangled</h2>
+  <div class="bugs">
+    <div class="bug">
+      <span class="tag">kernel driver</span>
+      <h3>1 · nouveau can’t drive the panel</h3>
+      <p>Open-source KMS handoff black-screens on the 980M + dual-tile eDP. Hit the installer and the installed system alike.</p>
+      <div class="fix"><code>nomodeset</code> to install, then <code>nvidia-driver-580</code></div>
+    </div>
+    <div class="bug">
+      <span class="tag">qt 6 rhi</span>
+      <h3>2 · Qt picks a backend that renders black</h3>
+      <p>Greeter loads its theme, logs no errors, draws nothing. Qt 6’s auto-selected RHI backend produces black frames while raw GLX works.</p>
+      <div class="fix"><code>QSG_RHI_BACKEND=opengl</code> system-wide<span class="hypo">greeter flakiness not fully root-caused</span></div>
+    </div>
+    <div class="bug">
+      <span class="tag">compositor</span>
+      <h3>3 · Fullscreen GL compositors present black</h3>
+      <p>kwin_wayland: black. Composited kwin_x11: black. Non-composited X11: desktop appears. Windowed GL was provably fine on the same server.</p>
+      <div class="fix">X11 session + <code>[Compositing] Enabled=false</code><span class="hypo">flip-vs-tiled-scanout is a hypothesis</span></div>
+    </div>
+    <div class="bug">
+      <span class="tag">session routing</span>
+      <h3>4 · SDDM’s three-layer precedence maze</h3>
+      <p>Main <code>/etc/sddm.conf</code> outranks <code>conf.d/</code> (installer wrote <code>Session=plasma</code> there); <code>state.conf</code> rewrites itself while running; Kubuntu ships Wayland-only.</p>
+      <div class="fix">install <code>plasma-session-x11</code>, <code>dpkg-divert</code> the Wayland session away, set autologin in the main file</div>
+    </div>
+    <div class="bug">
+      <span class="tag">panel drive</span>
+      <h3>5 · Temporal dithering shimmers</h3>
+      <p>Desktop finally up — and bright content flickers like a dying fluorescent tube. NVIDIA fakes color depth by flickering pixel values; this panel shows it.</p>
+      <div class="fix"><code>nvidia-settings … Dithering=2</code> on both tiles<span class="hypo">confounded with a darker wallpaper</span></div>
+    </div>
+  </div>
+
+  <h2>Two things found along the way</h2>
+  <div class="side">
+    <div class="bug">
+      <span class="tag">storage</span>
+      <h3>The NVMe Linux cannot see</h3>
+      <p>The M.2 slot sits behind Intel RST/RAID remap — <code>ahci: Found 1 remapped NVMe devices</code> — and the Surface UEFI has <em>no AHCI toggle</em>. Windows sees such drives via Intel’s driver; Linux never will. A Samsung 990 PRO is stranded there; Linux lives on the 2.5″ SATA bay.</p>
+    </div>
+    <div class="bug">
+      <span class="tag">ops footnote</span>
+      <h3>The self-terminating ssh session</h3>
+      <p><code>pkill -f pattern</code> over ssh matches the remote shell’s <em>own command line</em> and kills your session — it presents as a random network drop. Twice. Write patterns self-unmatching: <code>pgrep -f "test[-]mode"</code>.</p>
+    </div>
+  </div>
+
+  <footer>
+    n = 1: one machine, one evening. Bug #3’s mechanism and bug #2’s residual greeter
+    flakiness are hypotheses; the workarounds are verified, the causes are not. Bugs
+    #1–#3 all stem from “GPU stack vs. unusual panel” but live in three codebases with
+    three fixes; #4 is pure configuration archaeology and would bite on ordinary hardware.
+  </footer>
+</div>
+</body>
+</html>
