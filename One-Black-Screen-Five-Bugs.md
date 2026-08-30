@@ -71,7 +71,8 @@ on the same server. The suspicion is the driver's fullscreen flip path
 presenting to a buffer the dual-tile scanout never shows — but that is a
 hypothesis, not a verified cause. **Fix (workaround-grade):** X11 session
 with `kwinrc → [Compositing] Enabled=false`. Costs: tearing and no desktop
-effects; fine for this machine's job.
+effects; fine for this machine's job. *(This understanding did not survive
+the next morning — see the addendum for the real mechanism.)*
 
 ### 4. SDDM's session choice is a three-layer precedence maze
 
@@ -130,13 +131,55 @@ blame on the network. The old trick: write the pattern with a character class
 - NVIDIA dithering off on both tiles via autostart script
 - Result: full 4500×3000 across both tiles, 150% scale, entirely usable
 
+## Addendum — the real mechanism (2026-08-30)
+
+The configuration above survived one evening and then failed the next morning
+in a way that falsified bug #3's workaround-level understanding. After a power
+cycle, the machine black-screened on *every* boot — including the bare-X
+white-root witness that had passed all evening. Two observations settled it:
+
+1. **The firmware drives this panel perfectly.** The vendor logo, GRUB (at
+   the full 4500×3000, spanning both tiles), and the distro boot splash all
+   display on every boot. The firmware's link training works.
+2. **A ~50 ms flash of red stripes appears at the exact moment the NVIDIA
+   driver takes over the display** — and everything after it is black. The
+   driver's own eDP link retraining is what kills the panel. The evening's
+   "works after the Nth restart" pattern was the driver's retrain
+   *occasionally* sticking — a marginal operation masquerading as five
+   different software behaviors.
+
+The stable end state abandons driver mode-setting entirely: the desktop runs
+on the firmware's framebuffer, which nothing may touch after boot. Kernel
+command line `nomodeset nvidia-drm.modeset=0` — **both** are required:
+`nomodeset` is ignored by the proprietary driver, and a `modprobe.d` override
+loses alphabetically to the distro's own `nvidia-graphics-drivers-kms.conf`
+(underscore-spelled `options nvidia_drm modeset=1`), so the kernel command
+line is the only spelling that reliably wins. X is pinned to the `fbdev`
+driver on simpledrm, rendering 4500×3000 via llvmpipe.
+
+Costs, stated plainly: no GPU acceleration, and no brightness control at all
+(the backlight device belonged to the NVIDIA KMS layer, and fbdev exposes no
+gamma — `xrandr` reports "Gamma size is 0"). For an occasional-use desk
+machine, both were judged acceptable against a display that reliably exists.
+
+Two more mechanisms surfaced on the way here:
+
+- **Suspend wedges the machine unrecoverably** — a stuck suspend froze
+  systemd's manager so hard that `systemctl reboot --force` returned
+  "Transport endpoint is not connected" and only a wall-unplug recovered it.
+  Sleep targets are now masked at the systemd level.
+- **A desktop settings change that doesn't persist is a time bomb**: power
+  settings configured in the GUI never reached disk (no `powerdevilrc` was
+  written), so the defaults — including auto-suspend — silently came back.
+
 ## Caveats
 
 - **n = 1**, one machine, one evening. Versions: Kubuntu 26.04.1, kernel
   7.0.0-30, Plasma/kwin 6.6.4, NVIDIA 580.173.02.
-- Bug #3's mechanism (fullscreen flip vs. dual-tile scanout) is a
-  **hypothesis**; the workaround is verified, the cause is not. Same for the
-  greeter's residual flakiness in bug #2.
+- Bug #3's original mechanism guess (fullscreen flip vs. dual-tile scanout)
+  was **falsified the next morning** — the addendum's driver-link-retraining
+  finding replaces it, and likely explains the greeter's residual flakiness
+  in bug #2 as well.
 - Bug #5's improvement is confounded with a wallpaper change, as noted.
 - The five-way split is honest, not tidy: bugs #1–#3 are all "GPU stack vs.
   unusual panel," but they live in three different codebases (nouveau, Qt,

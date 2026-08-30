@@ -145,7 +145,7 @@
       <span class="tag">compositor</span>
       <h3>3 · Fullscreen GL compositors present black</h3>
       <p>kwin_wayland: black. Composited kwin_x11: black. Non-composited X11: desktop appears. Windowed GL was provably fine on the same server.</p>
-      <div class="fix">X11 session + <code>[Compositing] Enabled=false</code><span class="hypo">flip-vs-tiled-scanout is a hypothesis</span></div>
+      <div class="fix">X11 session + <code>[Compositing] Enabled=false</code><span class="hypo">superseded — see addendum below</span></div>
     </div>
     <div class="bug">
       <span class="tag">session routing</span>
@@ -175,11 +175,37 @@
     </div>
   </div>
 
+  <h2>Addendum — the real mechanism (2026-08-30)</h2>
+  <div class="side">
+    <div class="bug">
+      <span class="tag" style="color:var(--blue)">what actually kills the panel</span>
+      <h3>The driver’s own link retraining</h3>
+      <p>The config above failed the next morning on <em>every</em> boot — including the
+      bare-X witness. But the firmware displays perfectly every time: vendor logo, GRUB at
+      full 4500×3000 across both tiles, boot splash. A ~50&nbsp;ms flash of <em>red stripes</em>
+      marks the exact moment the NVIDIA driver retrains the eDP link — and everything after
+      it is black. “Works after the Nth restart” was a marginal retrain occasionally sticking.</p>
+    </div>
+    <div class="bug">
+      <span class="tag" style="color:var(--blue)">stable end state</span>
+      <h3>Never modeset after boot</h3>
+      <p>Desktop runs on the firmware framebuffer: kernel cmdline
+      <code>nomodeset nvidia-drm.modeset=0</code> (<em>both</em> — the proprietary driver
+      ignores <code>nomodeset</code>, and a modprobe.d override loses alphabetically to the
+      distro’s <code>nvidia_drm modeset=1</code> file), X pinned to <code>fbdev</code> on
+      simpledrm, llvmpipe rendering. Costs, plainly: no GPU acceleration, no brightness
+      control. Also: suspend wedges the machine beyond <code>reboot --force</code>
+      (sleep targets now masked), and GUI power settings that never persisted to disk
+      quietly resurrected the defaults.</p>
+    </div>
+  </div>
+
   <footer>
-    n = 1: one machine, one evening. Bug #3’s mechanism and bug #2’s residual greeter
-    flakiness are hypotheses; the workarounds are verified, the causes are not. Bugs
-    #1–#3 all stem from “GPU stack vs. unusual panel” but live in three codebases with
-    three fixes; #4 is pure configuration archaeology and would bite on ordinary hardware.
+    n = 1: one machine, one evening — plus the morning after, which falsified bug #3’s
+    original flip-path guess in favor of the addendum’s link-retraining finding (which
+    likely also explains bug #2’s residual greeter flakiness). Bugs #1–#3 all stem from
+    “GPU stack vs. unusual panel” but live in three codebases; #4 is pure configuration
+    archaeology and would bite on ordinary hardware.
   </footer>
 </div>
 </body>

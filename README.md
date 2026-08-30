@@ -38,6 +38,11 @@ precedence maze, and NVIDIA temporal dithering shimmers. Sidebars: the NVMe
 drive Linux can never see (Intel RST remap, no UEFI toggle), and `pkill -f`
 killing its own ssh session in a way that impersonates a network drop.
 
+*Addendum (2026-08-30):* the next morning falsified the compositor theory —
+the real killer is the NVIDIA driver's own eDP link retraining (the firmware
+trains the dual-tile link perfectly on every boot). The stable end state runs
+the desktop on the firmware framebuffer and never modesets after boot.
+
 - 📄 [Write-up](One-Black-Screen-Five-Bugs.md)
 - 📊 [Infographic](One-Black-Screen-Five-Bugs.html) ([rendered preview](https://htmlpreview.github.io/?https://github.com/kenhia/ai-findings/blob/main/One-Black-Screen-Five-Bugs.html))
 
